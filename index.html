@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>スマホ射的ゲーム（必殺技追加版）</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #a0d8f1;
+    font-family: sans-serif;
+  }
+  #gameCanvas {
+    background: #87ceeb;
+    display: block;
+  }
+  #score {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 24px;
+    color: white;
+    text-shadow: 1px 1px 3px black;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="score">Score: 0</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+
+// プレイヤー（銃）の設定
+const player = {
+  x: canvas.width / 2,
+  y: canvas.height - 100,
+  width: 50,
+  height: 50,
+  color: 'black'
+};
+
+// 弾の設定
+const bullets = [];
+const bulletSpeed = 10;
+
+// 必殺技弾
+const megaBullets = [];
+const megaBulletSpeed = 15;
+
+// 的の設定
+const targets = [];
+const targetSpeedY = 2;
+const spawnInterval = 1500;
+
+// 的画像2種類
+const targetImg1 = new Image();
+targetImg1.src = 'https://lh3.googleusercontent.com/Rg5vG7WGUVHeJcuN7'; // 緑的
+const targetImg2 = new Image();
+targetImg2.src = 'https://i.imgur.com/xxxxxx.png'; // MasuoTV画像URLに置き換える
+
+// 弾を発射
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    bullets.push({
+      x: player.x,
+      y: player.y,
+      radius: 5
+    });
+  } else if (e.touches.length === 2) {
+    // 2本指で必殺技
+    megaBullets.push({
+      x: player.x,
+      y: player.y,
+      radius: 30
+    });
+  }
+});
+
+// 的の生成
+function spawnTarget() {
+  const size = 60;
+  const x = Math.random() * (canvas.width - size);
+  const speedX = (Math.random() * 4) - 2; // 左右ランダム速度
+  const img = Math.random() < 0.5 ? targetImg1 : targetImg2;
+  targets.push({ x, y: -size, size, speedX, img });
+}
+
+setInterval(spawnTarget, spawnInterval);
+
+// ゲームループ
+function update() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // プレイヤー描画
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x - player.width/2, player.y - player.height/2, player.width, player.height);
+
+  // 通常弾の描画と移動
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.y -= bulletSpeed;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'red';
+    ctx.fill();
+    ctx.closePath();
+    if (b.y < 0) bullets.splice(i,1);
+  }
+
+  // 必殺技弾の描画と移動
+  for (let i = megaBullets.length - 1; i >= 0; i--) {
+    const m = megaBullets[i];
+    m.y -= megaBulletSpeed;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'yellow';
+    ctx.fill();
+    ctx.closePath();
+    // 画面上に到達したら削除
+    if (m.y + m.radius < 0) megaBullets.splice(i,1);
+  }
+
+  // 的の描画と移動
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i];
+    t.y += targetSpeedY;
+    t.x += t.speedX;
+    if (t.x <= 0 || t.x + t.size >= canvas.width) t.speedX *= -1;
+    ctx.drawImage(t.img, t.x, t.y, t.size, t.size);
+
+    // 通常弾の当たり判定
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      const b = bullets[j];
+      if (b.x > t.x && b.x < t.x + t.size && b.y > t.y && b.y < t.y + t.size) {
+        targets.splice(i, 1);
+        bullets.splice(j, 1);
+        score += 10;
+        document.getElementById('score').textContent = `Score: ${score}`;
+        break;
+      }
+    }
+
+    // 必殺技弾の当たり判定（画面全体攻撃）
+    for (let k = megaBullets.length - 1; k >= 0; k--) {
+      const m = megaBullets[k];
+      if (m.y - m.radius < t.y + t.size) {
+        targets.splice(i, 1);
+        score += 20; // 必殺技スコア倍率
+        document.getElementById('score').textContent = `Score: ${score}`;
+        break;
+      }
+    }
+
+    if (t.y > canvas.height) targets.splice(i,1);
+  }
+
+  requestAnimationFrame(update);
+}
+
+// プレイヤー左右移動
+let touchStartX = 0;
+canvas.addEventListener('touchmove', (e) => {
+  const touchX = e.touches[0].clientX;
+  const dx = touchX - touchStartX;
+  player.x += dx;
+  if(player.x < player.width/2) player.x = player.width/2;
+  if(player.x > canvas.width - player.width/2) player.x = canvas.width - player.width/2;
+  touchStartX = touchX;
+});
+
+update();
+</script>
+</body>
+</html>
